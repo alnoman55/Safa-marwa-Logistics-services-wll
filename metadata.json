@@ -1,0 +1,8 @@
+{
+  "name": "Safa Marwa Driver app",
+  "description": "Driver and admin portal for Safa Marwa Logistics to manage courier registrations, daily orders,total order and salary records.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

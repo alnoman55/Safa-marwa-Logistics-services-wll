@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Safa Marwa Driver</string>
+    <string name="company_full_name">Safa Marwa Logistics Services W.L.L</string>
+    <string name="app_subtitle">Courier &amp; Admin Portal</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="switch_google_account">Switch Google Account</string>
+    <string name="courier_login">Courier Login</string>
+    <string name="admin_login">Admin Login</string>
+    <string name="login_button">Log In</string>
+    <string name="login_id_hint">Enter your ID and password to log in. Need help? Call 37990077.</string>
+    <string name="courier_login_hint">Sign in using the Courier ID and password assigned by Admin. Need help? Call 37990077.</string>
+    <string name="admin_login_hint">Admin ID: safamarwa.logistics@gmail.com — Sign in with your administrator password to manage couriers, orders, salary, and salary advances.</string>
+    <string name="contact_phone">Contact: 37990077</string>
+    <string name="logout">Log Out</string>
+</resources>

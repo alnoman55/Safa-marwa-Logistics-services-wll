@@ -1,0 +1,192 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             (request.auth.token.email == 'safamarwa.logistics@gmail.com' ||
+              request.auth.token.email == 'safamorwa.logistics@gmail.com');
+    }
+
+    // --- SCHEMA VALIDATION HELPERS ---
+
+    function isValidCourier(data) {
+      return data.idNumber is string &&
+             data.idNumber.size() >= 1 &&
+             data.idNumber.size() <= 40 &&
+             data.idNumber.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.name is string &&
+             data.name.size() >= 2 &&
+             data.name.size() <= 80 &&
+             data.passwordSalt is string &&
+             data.passwordSalt.size() >= 16 &&
+             data.passwordSalt.size() <= 64 &&
+             data.passwordHash is string &&
+             data.passwordHash.size() == 64 &&
+             data.status in ['active', 'cancelled'] &&
+             (!('linkedUid' in data) || (data.linkedUid is string && data.linkedUid.size() >= 1 && data.linkedUid.size() <= 128)) &&
+             data.createdByUid is string &&
+             data.createdByUid.size() >= 1 &&
+             data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidDailyRecord(data) {
+      return data.courierId is string &&
+             data.courierId.size() >= 1 &&
+             data.courierId.size() <= 40 &&
+             data.courierId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.courierUid is string &&
+             data.courierUid.size() <= 128 &&
+             data.courierName is string &&
+             data.courierName.size() >= 2 &&
+             data.courierName.size() <= 80 &&
+             data.date is string &&
+             data.date.size() == 10 &&
+             data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.orders is int &&
+             data.orders >= 0 &&
+             data.orders <= 100000 &&
+             (data.salary is int || data.salary is float) &&
+             data.salary >= 0 &&
+             data.salary <= 10000000 &&
+             (!('salaryAdvance' in data) ||
+              ((data.salaryAdvance is int || data.salaryAdvance is float) &&
+               data.salaryAdvance >= 0 &&
+               data.salaryAdvance <= 10000000)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             data.status in ['active', 'cancelled'] &&
+             data.createdByUid is string &&
+             data.createdByUid.size() >= 1 &&
+             data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTIONS ---
+
+    match /couriers/{courierId} {
+      allow get: if isBootstrappedAdmin() ||
+                    (isSignedIn() &&
+                     isValidId(courierId) &&
+                     (resource == null ||
+                      !('linkedUid' in resource.data) ||
+                      resource.data.linkedUid == request.auth.uid));
+
+      allow list: if isBootstrappedAdmin() ||
+                     (isSignedIn() && resource.data.linkedUid == request.auth.uid);
+
+      allow create: if isBootstrappedAdmin() &&
+                       isValidId(courierId) &&
+                       incoming().keys().hasAll([
+                         'idNumber', 'name', 'passwordSalt', 'passwordHash',
+                         'status', 'createdByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'idNumber', 'name', 'passwordSalt', 'passwordHash',
+                         'status', 'linkedUid', 'createdByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().idNumber == courierId &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().status == 'active' &&
+                       isValidCourier(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(courierId) &&
+                       isValidCourier(incoming()) &&
+                       incoming().idNumber == existing().idNumber &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isBootstrappedAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'passwordSalt', 'passwordHash', 'status', 'linkedUid', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           !('linkedUid' in existing()) &&
+                           existing().status == 'active' &&
+                           incoming().linkedUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'linkedUid', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isBootstrappedAdmin() && isValidId(courierId);
+    }
+
+    match /daily_records/{recordId} {
+      allow get: if isBootstrappedAdmin() ||
+                    (isSignedIn() &&
+                     isValidId(recordId) &&
+                     resource.data.courierUid == request.auth.uid);
+
+      allow list: if isBootstrappedAdmin() ||
+                     (isSignedIn() && resource.data.courierUid == request.auth.uid);
+
+      allow create: if isBootstrappedAdmin() &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll([
+                         'courierId', 'courierUid', 'courierName', 'date',
+                         'orders', 'salary', 'status', 'createdByUid',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'courierId', 'courierUid', 'courierName', 'date',
+                         'orders', 'salary', 'salaryAdvance', 'notes', 'status',
+                         'createdByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().status == 'active' &&
+                       isValidDailyRecord(incoming()) &&
+                       exists(/databases/$(database)/documents/couriers/$(incoming().courierId));
+
+      allow update: if isBootstrappedAdmin() &&
+                       isValidId(recordId) &&
+                       isValidDailyRecord(incoming()) &&
+                       incoming().courierId == existing().courierId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'courierUid', 'courierName', 'date', 'orders',
+                         'salary', 'salaryAdvance', 'notes', 'status', 'updatedAt'
+                       ]);
+
+      allow delete: if isBootstrappedAdmin() && isValidId(recordId);
+    }
+  }
+}

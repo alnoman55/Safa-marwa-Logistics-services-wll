@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "Courier": {
+      "title": "Courier",
+      "description": "A registered delivery courier managed exclusively by the admin.",
+      "type": "object",
+      "properties": {
+        "idNumber": {
+          "type": "string",
+          "description": "Unique courier ID number matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Full display name of the courier."
+        },
+        "passwordSalt": {
+          "type": "string",
+          "description": "Per-courier random hex salt used for password hashing."
+        },
+        "passwordHash": {
+          "type": "string",
+          "description": "Salted SHA-256 hash of the courier login password."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "cancelled"],
+          "description": "Registration status of the courier."
+        },
+        "linkedUid": {
+          "type": "string",
+          "description": "Optional Firebase Auth UID linked when the courier signs in."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who registered this courier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when registered (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "idNumber",
+        "name",
+        "passwordSalt",
+        "passwordHash",
+        "status",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyRecord": {
+      "title": "DailyRecord",
+      "description": "A daily order and salary entry for a courier, managed by the admin.",
+      "type": "object",
+      "properties": {
+        "courierId": {
+          "type": "string",
+          "description": "ID number of the courier this daily record belongs to."
+        },
+        "courierUid": {
+          "type": "string",
+          "description": "Denormalized Firebase Auth UID of the courier (empty string if not yet linked)."
+        },
+        "courierName": {
+          "type": "string",
+          "description": "Denormalized display name of the courier."
+        },
+        "date": {
+          "type": "string",
+          "description": "Record date in YYYY-MM-DD format."
+        },
+        "orders": {
+          "type": "integer",
+          "description": "Number of orders delivered on this date."
+        },
+        "salary": {
+          "type": "number",
+          "description": "Salary earned on this date."
+        },
+        "salaryAdvance": {
+          "type": "number",
+          "description": "Optional salary advance paid to the courier on this date (defaults to 0)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional entry note."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "cancelled"],
+          "description": "Entry status; cancelled entries are excluded from totals."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who created this entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "courierId",
+        "courierUid",
+        "courierName",
+        "date",
+        "orders",
+        "salary",
+        "status",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/couriers/{courierId}": {
+      "schema": {
+        "$ref": "#/entities/Courier"
+      },
+      "description": "Registered courier accounts keyed by courier ID number."
+    },
+    "/daily_records/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/DailyRecord"
+      },
+      "description": "Daily order and salary records for couriers."
+    }
+  }
+}
